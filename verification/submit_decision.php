@@ -10,49 +10,67 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     die("Invalid request");
 }
 
+// FIRST define reg_seq
 $reg_seq = (int) $_POST['reg_seq'];
+
+// Ensure verification record exists (ONLY ONCE)
+$stmt = $conn->prepare("
+    INSERT INTO application_verification (reg_seq)
+    VALUES (:seq)
+    ON CONFLICT (reg_seq) DO NOTHING
+");
+$stmt->execute(['seq' => $reg_seq]);
+
+$userId = $_SESSION['staff_id'] ?? 0;
 $action = $_POST['action'] ?? '';
-$userId = $_SESSION['user_id'] ?? 0;
 
 if ($action === 'mark_verified') {
-    // VERIFIER: Mark as Verified
+
     $stmt = $conn->prepare("
         UPDATE application_verification
         SET
             verification_status = 'VERIFIED',
-            verifier_decision = 'VERIFIED'
+            verifier_decision = 'VERIFIED',
+            assigned_verifier = :staff
         WHERE reg_seq = :seq
     ");
-    
-    $stmt->execute(['seq' => $reg_seq]);
-    
-    header("Location: ../documents/list.php?reg_seq=" . $reg_seq . "&msg=verified");
+
+    $stmt->execute([
+        'seq' => $reg_seq,
+        'staff' => $userId
+    ]);
+
+    header("Location: ../documents/list.php?reg_seq=$reg_seq&msg=verified");
     exit;
 
 } elseif ($action === 'mark_in_progress') {
-    // VERIFIER: Mark as In Progress
+
     $stmt = $conn->prepare("
         UPDATE application_verification
         SET
             verification_status = 'IN_PROGRESS',
-            verifier_decision = 'IN_PROGRESS'
+            verifier_decision = 'IN_PROGRESS',
+            assigned_verifier = :staff
         WHERE reg_seq = :seq
     ");
-    
-    $stmt->execute(['seq' => $reg_seq]);
-    
-    header("Location: ../documents/list.php?reg_seq=" . $reg_seq . "&msg=in_progress");
+
+    $stmt->execute([
+        'seq' => $reg_seq,
+        'staff' => $userId
+    ]);
+
+    header("Location: ../documents/list.php?reg_seq=$reg_seq&msg=in_progress");
     exit;
 
 } elseif ($action === 'admin_decision') {
-    // ADMIN: Approve/Reject
+
     $decision = $_POST['decision'] ?? '';
     $remarks = trim($_POST['remarks'] ?? '');
-    
+
     if ($decision === 'REJECTED' && empty($remarks)) {
         die("Remarks are mandatory for rejection");
     }
-    
+
     $stmt = $conn->prepare("
         UPDATE application_verification
         SET
@@ -60,14 +78,14 @@ if ($action === 'mark_verified') {
             admin_remark = :remarks
         WHERE reg_seq = :seq
     ");
-    
+
     $stmt->execute([
         'status' => $decision,
         'remarks' => $remarks,
         'seq' => $reg_seq
     ]);
-    
-    header("Location: ../documents/list.php?reg_seq=" . $reg_seq . "&msg=decision_submitted");
+
+    header("Location: ../documents/list.php?reg_seq=$reg_seq&msg=decision_submitted");
     exit;
 
 } else {

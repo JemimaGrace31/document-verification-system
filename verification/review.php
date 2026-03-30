@@ -11,6 +11,20 @@ require_once __DIR__ . '/../rules/ciwgc_rules.php';
 require_once __DIR__ . '/../rules/foreign_rules.php';
 require_once __DIR__ . '/../rules/academic_rules.php';
 
+function ensureApplicantInNri($conn, $reg_seq, $applicant) {
+    $stmt = $conn->prepare("
+        INSERT INTO registration (reg_seq, app_name, cat_applied)
+        VALUES (:seq, :name, :cat)
+        ON CONFLICT (reg_seq) DO NOTHING
+    ");
+
+    $stmt->execute([
+        'seq' => $reg_seq,
+        'name' => $applicant['app_name'],
+        'cat' => $applicant['cat_applied']
+    ]);
+}
+
 
 if (!isset($_GET['reg_seq'])) {
     die("Invalid navigation: missing reg_seq");
@@ -18,6 +32,7 @@ if (!isset($_GET['reg_seq'])) {
 
 $reg_seq = (int) $_GET['reg_seq'];
 echo "REG_SEQ: " . $reg_seq . "<br>";
+
 $selectedDocId = isset($_GET['document_id']) ? (int)$_GET['document_id'] : null;
 
 // Get current user role and ID
@@ -25,22 +40,19 @@ $userRole = $_SESSION['role'] ?? 'VERIFIER';
 $userId = $_SESSION['staff_id'] ?? null;
 
 //FETCH APPLICANT & VERIFICATION STATUS
-// 🔥 Try NRI DB first
+// 🔥 STEP 1: Try NRI DB
 $stmt = $conn->prepare("
-    SELECT r.app_name, r.cat_applied, 
-           av.verification_status, av.assigned_verifier, av.verifier_decision, av.admin_decision
-    FROM registration r
-    LEFT JOIN application_verification av ON av.reg_seq = r.reg_seq
-    WHERE r.reg_seq = :seq
+    SELECT app_name, cat_applied
+    FROM registration
+    WHERE reg_seq = :seq
 ");
 $stmt->execute(['seq' => $reg_seq]);
 $applicant = $stmt->fetch(PDO::FETCH_ASSOC);
 
 $source = 'NRI';
 
-// 🔥 If NOT found in NRI → try OS
-if (!$applicant || empty($applicant['app_name'])) {
-    echo "INSIDE OS BLOCK<br>";
+// 🔥 STEP 2: If NOT found → try OS DB
+if (!$applicant) {
 
     $stmt = $osConn->prepare("
         SELECT app_name
@@ -49,33 +61,49 @@ if (!$applicant || empty($applicant['app_name'])) {
     ");
     $stmt->execute(['seq' => $reg_seq]);
     $osApplicant = $stmt->fetch(PDO::FETCH_ASSOC);
-    print_r($osApplicant);
 
     if ($osApplicant) {
 
         $applicant = [
             'app_name' => $osApplicant['app_name'],
-            'cat_applied' => 106, // ✅ OS CATEGORY
-            'verification_status' => 'PENDING',
-            'assigned_verifier' => null,
-            'verifier_decision' => null,
-            'admin_decision' => null
+            'cat_applied' => 106 // OS category
         ];
 
         $source = 'OS';
-
-        // 🔥 Ensure entry exists in verification table
-        $stmt = $conn->prepare("
-            INSERT INTO application_verification (reg_seq)
-            VALUES (:seq)
-            ON CONFLICT (reg_seq) DO NOTHING
-        ");
-        $stmt->execute(['seq' => $reg_seq]);
 
     } else {
         die("Applicant not found in both databases");
     }
 }
+
+// 🔥 STEP 3: Fetch verification (ALWAYS from NRI DB)
+$stmt = $conn->prepare("
+    SELECT verification_status, assigned_verifier, verifier_decision, admin_decision
+    FROM application_verification
+    WHERE reg_seq = :seq
+");
+$stmt->execute(['seq' => $reg_seq]);
+$verification = $stmt->fetch(PDO::FETCH_ASSOC);
+
+// If not exists → create
+if (!$verification) {
+    $stmt = $conn->prepare("
+        INSERT INTO application_verification (reg_seq)
+        VALUES (:seq)
+        ON CONFLICT (reg_seq) DO NOTHING
+    ");
+    $stmt->execute(['seq' => $reg_seq]);
+
+    $verification = [
+        'verification_status' => 'PENDING',
+        'assigned_verifier' => null,
+        'verifier_decision' => null,
+        'admin_decision' => null
+    ];
+}
+
+// Merge both
+$applicant = array_merge($applicant, $verification);
 
 //ACCESS CONTROL: Verifiers can only see their assigned categories
 

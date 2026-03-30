@@ -2,46 +2,181 @@
 session_start();
 require_once __DIR__ . '/../auth/check_login.php';
 require_once __DIR__ . '/../config/db.php';
-require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/db_os.php';
 
 // Get current user role and ID 
 $userRole = $_SESSION['role'] ?? 'VERIFIER';
 $userId = $_SESSION['staff_id'] ?? null;
 
+$stmt = $conn->prepare("
+    SELECT cat_code 
+    FROM category_verifier 
+    WHERE staff_id = :id
+");
+$stmt->execute(['id' => $userId]);
+$assignedCategories = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+$isOsVerifier = in_array(106, $assignedCategories);
+
 // Search & Category Filter 
 $search   = $_GET['search'] ?? '';
-$category = $_GET['category'] ?? '';
+$category = isset($_GET['category']) ? (int)$_GET['category'] : 0;
 
-// JOIN category table + derive application status 
-$sql = "
-    SELECT 
-        r.reg_seq,
-        r.app_name,
-        c.cat_name,
-        r.cat_applied,
-        av.verification_status,
-        av.admin_decision,
-        COUNT(d.document_id) as doc_count,
-        COUNT(o.ocr_id) as ocr_count
+// Fetch categories by radio buttons 
+$catStmt = $conn->query("
+    SELECT cat_code, cat_name
+    FROM applicant_category
+    ORDER BY cat_name
+");
+$categories = $catStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    FROM registration r
+if ($userRole === 'ADMIN') {
 
-    JOIN applicant_category c
-        ON r.cat_applied = c.cat_code
+    // 🔵 NRI DATA
+    $sql = "
+        SELECT 
+            r.reg_seq,
+            r.app_name,
+            c.cat_name,
+            r.cat_applied,
+            av.verification_status,
+            av.admin_decision,
+            COUNT(d.document_id) as doc_count,
+            COUNT(o.ocr_id) as ocr_count
 
-    LEFT JOIN application_verification av
-        ON av.reg_seq = r.reg_seq
+        FROM registration r
 
-    LEFT JOIN uploaded_documents d
-        ON d.reg_seq = r.reg_seq
+        JOIN applicant_category c
+            ON r.cat_applied = c.cat_code
 
-    LEFT JOIN ocr_extracted_data o
-        ON o.document_id = d.document_id
+        LEFT JOIN application_verification av
+            ON av.reg_seq = r.reg_seq
 
-    WHERE
-        (r.reg_seq::TEXT ILIKE :search
-         OR r.app_name ILIKE :search)
-";
+        LEFT JOIN uploaded_documents d
+            ON d.reg_seq = r.reg_seq
+
+        LEFT JOIN ocr_extracted_data o
+            ON o.document_id = d.document_id
+
+        WHERE
+            (r.reg_seq::TEXT ILIKE :search
+             OR r.app_name ILIKE :search)
+    ";
+
+    $params = ['search' => '%' . $search . '%'];
+
+    if ($category && $category !== 106) {
+        $sql .= " AND c.cat_code = :category";
+        $params['category'] = $category;
+    }
+
+    $sql .= "
+        GROUP BY r.reg_seq, r.app_name, c.cat_name, r.cat_applied, av.verification_status, av.admin_decision
+    ";
+
+    $stmt = $conn->prepare($sql);
+    $stmt->execute($params);
+    $nriApps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+
+    // 🟢 OS DATA
+    if (!empty($category) && $category != 106) {
+        $osApps = [];
+    } else {
+        $stmt = $osConn->prepare("
+            SELECT 
+                r.reg_seq,
+                r.app_name,
+                'OS' AS cat_name,
+                106 AS cat_applied,
+                NULL AS verification_status,
+                NULL AS admin_decision,
+                0 AS doc_count,
+                0 AS ocr_count
+            FROM registration r
+            WHERE
+                (r.reg_seq::TEXT ILIKE :search
+                 OR r.app_name ILIKE :search)
+        ");
+
+        $stmt->execute(['search' => '%' . $search . '%']);
+        $osApps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // 🔥 MERGE
+    $applications = array_merge($nriApps, $osApps);
+
+    // 🔥 FINAL FILTER (IMPORTANT)
+if ($category) {
+    $applications = array_filter($applications, function ($app) use ($category) {
+        return (int)$app['cat_applied'] === (int)$category;
+    });
+}
+
+    // 🔥 SORT
+    usort($applications, function ($a, $b) {
+        return $b['reg_seq'] <=> $a['reg_seq'];
+    });
+}
+
+elseif ($isOsVerifier) {
+    if (!empty($category) && $category != 106) {
+        $applications = [];  // ✅ force empty result
+    } else {
+
+    $stmt = $osConn->prepare("
+        SELECT 
+            r.reg_seq,
+            r.app_name,
+            'OS' AS cat_name,
+            106 AS cat_applied,
+            NULL AS verification_status,
+            NULL AS admin_decision,
+            0 AS doc_count,
+            0 AS ocr_count
+        FROM registration r
+        WHERE
+            (r.reg_seq::TEXT ILIKE :search
+             OR r.app_name ILIKE :search)
+    ");
+
+    $stmt->execute(['search' => '%' . $search . '%']);
+    $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    }
+
+}
+else {
+
+    $sql = "
+        SELECT 
+            r.reg_seq,
+            r.app_name,
+            c.cat_name,
+            r.cat_applied,
+            av.verification_status,
+            av.admin_decision,
+            COUNT(d.document_id) as doc_count,
+            COUNT(o.ocr_id) as ocr_count
+
+        FROM registration r
+
+        JOIN applicant_category c
+            ON r.cat_applied = c.cat_code
+
+        LEFT JOIN application_verification av
+            ON av.reg_seq = r.reg_seq
+
+        LEFT JOIN uploaded_documents d
+            ON d.reg_seq = r.reg_seq
+
+        LEFT JOIN ocr_extracted_data o
+            ON o.document_id = d.document_id
+
+        WHERE
+            (r.reg_seq::TEXT ILIKE :search
+             OR r.app_name ILIKE :search)
+    ";
 
 // Apply category filter if selected 
 $params = ['search' => '%' . $search . '%'];
@@ -69,13 +204,8 @@ $stmt = $conn->prepare($sql);
 $stmt->execute($params);
 $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Fetch categories by radio buttons 
-$catStmt = $conn->query("
-    SELECT cat_code, cat_name
-    FROM applicant_category
-    ORDER BY cat_name
-");
-$categories = $catStmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 ?>
 
 <!DOCTYPE html>

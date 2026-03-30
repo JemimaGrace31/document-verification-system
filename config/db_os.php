@@ -6,13 +6,12 @@ $user = "os2025";
 $password = "MANGO123";
 
 try {
-    $conn = new PDO(
+    $osConn = new PDO(
         "pgsql:host=$host;port=$port;dbname=$dbname",
         $user,
         $password
     );
-    $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-     echo "Connected successfully!";
+    $osConn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
     die("Database connection failed: " . $e->getMessage());
 }
