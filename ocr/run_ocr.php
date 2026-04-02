@@ -17,6 +17,7 @@ require_once __DIR__ . '/extractors/EmploymentCertificateExtractor.php';
 require_once __DIR__ . '/extractors/BankStatementExtractor.php';
 require_once __DIR__ . '/extractors/TransferCertificateExtractor.php';
 require_once __DIR__ . '/extractors/ForeignCardExtractor.php';
+require_once __DIR__ . '/extractors/NativityExtractor.php';
 
 // LOGGER
 
@@ -33,14 +34,18 @@ function detectDocumentType(string $text): string
 {
     $text = strtoupper($text);
 
-    if (preg_match('/ACCOUNT\s*STATEMENT|NRE|NRO|BANK\s*STATEMENT/', $text))
-        return 'BANK STATEMENT';
+    if (preg_match('/UNIQUE IDENTIFICATION AUTHORITY|YOUR AADHAAR NO|AADHAAR/', $text))
+        return 'NATIVITY_CERTIFICATE';
 
+    if (preg_match('/MARK\s*SHEET|MARKS STATEMENT|MEMORANDUM OF MARKS|SECONDARY SCHOOL EXAMINATION|SENIOR SCHOOL CERTIFICATE|REPORT\s*CARD|ACADEMIC\s*YEAR/', $text))
+        return 'MARKSHEET';
+
+    
     if (preg_match('/TRANSFER\s*CERTIFICATE|SCHOOL\s*LEAVING\s*CERTIFICATE|MIGRATION\s*CERTIFICATE|\bT\.?C\.?\b/', $text))
         return 'SCHOOL TC';
 
-    if (preg_match('/MARK\s*SHEET|MARKS STATEMENT|SECONDARY SCHOOL EXAMINATION|SENIOR SCHOOL CERTIFICATE|REPORT\s*CARD|ACADEMIC\s*YEAR/', $text))
-        return 'MARKSHEET';
+    if (preg_match('/ACCOUNT\s*STATEMENT|NRE|NRO|BANK\s*STATEMENT/', $text))
+        return 'BANK STATEMENT';
 
     if (preg_match('/OVERSEAS\s*CITIZEN\s*OF\s*INDIA|OCI\s*CARD|\bOCI\b/', $text))
         return 'OCI CARD';
@@ -51,7 +56,6 @@ function detectDocumentType(string $text): string
     // UNIVERSAL PASSPORT DETECTION (ICAO MRZ BASED)
     if (preg_match('/P<[A-Z]{3}/', $text)) 
         return 'PASSPORT';
-    
 
     if (preg_match('/RESIDENCE\s*PERMIT|UNITED\s*ARAB\s*EMIRATES.*RESIDENCE/', $text))
         return 'VISA';
@@ -156,6 +160,9 @@ if (strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) === 'pdf') {
             $pageFields = [];
 
             switch ($detectedType) {
+                case 'NATIVITY_CERTIFICATE':
+                    $pageFields = NativityExtractor::extract($cleanText);
+                    break;
                 case 'BIRTH CERTIFICATE':
                     $pageFields = CandidateIdentityExtractor::extract($cleanText);
                     break;
@@ -212,6 +219,9 @@ else {
         $fields = [];
 
         switch ($detectedType) {
+            case 'NATIVITY_CERTIFICATE':
+                $fields = NativityExtractor::extract($cleanText);
+                break;
             case 'BIRTH CERTIFICATE':
                 $fields = CandidateIdentityExtractor::extract($cleanText);
                 break;

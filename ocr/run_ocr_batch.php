@@ -1,7 +1,7 @@
 <?php
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
-set_time_limit(300); // 5 minutes for batch processing
+set_time_limit(300);
 
 session_start();
 require_once __DIR__ . '/../auth/check_login.php';
@@ -13,7 +13,6 @@ if (!isset($_GET['reg_seq'])) {
 
 $reg_seq = (int) $_GET['reg_seq'];
 
-// Fetch all documents that need OCR
 $stmt = $conn->prepare("
     SELECT d.document_id, d.document_type
     FROM uploaded_documents d
@@ -34,52 +33,78 @@ if (empty($documents)) {
     <title>Processing Documents</title>
     <link rel="stylesheet" href="/ug_doc_verification/assets/css/style.css">
     <style>
-        .progress-container {
-            max-width: 600px;
-            margin: 50px auto;
-            padding: 30px;
-            background: #fff;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        *{box-sizing:border-box;}
+        body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:#f0f2f8;}
+        header{
+            background:#1f2a44;color:white;
+            padding:14px 28px;
+            display:flex;justify-content:space-between;align-items:center;
         }
-        .progress-item {
-            padding: 10px;
-            margin: 10px 0;
-            border-radius: 4px;
-            background: #f8f9fa;
+        header h2{margin:0;font-size:18px;}
+        .container{max-width:620px;margin:40px auto;padding:0 20px;}
+        .process-card{
+            background:white;border-radius:10px;
+            padding:28px;
+            box-shadow:0 2px 10px rgba(0,0,0,0.08);
         }
-        .progress-item.processing {
-            background: #fff3cd;
-            border-left: 4px solid #ffc107;
+        .process-card h3{margin:0 0 6px;font-size:17px;color:#1f2a44;}
+        .process-card p{margin:0 0 20px;font-size:13px;color:#888;}
+
+        /* Progress bar */
+        .progress-wrap{background:#f0f2f8;border-radius:20px;height:10px;margin-bottom:20px;overflow:hidden;}
+        .progress-bar{height:100%;width:0%;background:#1f2a44;border-radius:20px;transition:width 0.4s ease;}
+
+        .progress-item{
+            padding:10px 14px;margin:8px 0;
+            border-radius:8px;background:#f8f9fa;
+            border-left:4px solid #dee2e6;
+            font-size:13px;color:#555;
+            display:flex;align-items:center;gap:10px;
+            transition:all 0.3s;
         }
-        .progress-item.success {
-            background: #d4edda;
-            border-left: 4px solid #28a745;
+        .progress-item.processing{background:#fff8e1;border-left-color:#ffc107;color:#856404;}
+        .progress-item.success{background:#f0fff4;border-left-color:#28a745;color:#155724;}
+        .progress-item.error{background:#fff5f5;border-left-color:#dc3545;color:#721c24;}
+        .progress-item .icon{font-size:16px;flex-shrink:0;}
+
+        .complete-box{
+            display:none;margin-top:20px;
+            background:#f0fff4;border:1px solid #c3e6cb;
+            border-radius:8px;padding:14px 18px;
+            text-align:center;
         }
-        .progress-item.error {
-            background: #f8d7da;
-            border-left: 4px solid #dc3545;
-        }
+        .complete-box p{margin:0;font-size:14px;color:#155724;font-weight:600;}
+        .complete-box span{font-size:12px;color:#888;}
     </style>
 </head>
 <body>
 
-<div class="progress-container">
-    <h2> Processing Documents</h2>
-    <p>Please wait while we process all documents...</p>
-    <hr>
-    
-    <div id="progress">
-        <?php foreach ($documents as $doc): ?>
-            <div class="progress-item" id="doc-<?= $doc['document_id'] ?>">
-                ⏳ <?= htmlspecialchars($doc['document_type']) ?> - Waiting...
-            </div>
-        <?php endforeach; ?>
-    </div>
-    
-    <div id="complete" style="display:none; margin-top: 20px;">
-        <p style="color: green; font-weight: bold;">✓ All documents processed!</p>
-        <p>Redirecting to verification...</p>
+<header>
+    <h2>🎓 UG Document Verification</h2>
+</header>
+
+<div class="container">
+    <div class="process-card">
+        <h3>⚙️ Processing Documents</h3>
+        <p>Please wait while OCR is running on all documents for Application #<?= $reg_seq ?>...</p>
+
+        <div class="progress-wrap">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+
+        <div id="progress">
+            <?php foreach ($documents as $doc): ?>
+                <div class="progress-item" id="doc-<?= $doc['document_id'] ?>">
+                    <span class="icon">⏳</span>
+                    <?= htmlspecialchars($doc['document_type']) ?> — Waiting...
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="complete-box" id="complete">
+            <p>✓ All documents processed!</p>
+            <span>Redirecting to verification...</span>
+        </div>
     </div>
 </div>
 
@@ -87,39 +112,42 @@ if (empty($documents)) {
 const documents = <?= json_encode($documents) ?>;
 const regSeq = <?= $reg_seq ?>;
 let currentIndex = 0;
-let firstDocId = <?= $documents[0]['document_id'] ?>;
+
+function updateProgressBar() {
+    const pct = Math.round((currentIndex / documents.length) * 100);
+    document.getElementById('progress-bar').style.width = pct + '%';
+}
 
 async function processNext() {
     if (currentIndex >= documents.length) {
+        document.getElementById('progress-bar').style.width = '100%';
         document.getElementById('complete').style.display = 'block';
         setTimeout(() => {
             window.location.href = '../verification/review.php?reg_seq=' + regSeq;
         }, 2000);
         return;
     }
-    
+
     const doc = documents[currentIndex];
     const element = document.getElementById('doc-' + doc.document_id);
-    
+
     element.className = 'progress-item processing';
-    element.innerHTML = '⏳ ' + doc.document_type + ' - Processing...';
-    
+    element.innerHTML = '<span class="icon">⏳</span>' + doc.document_type + ' — Processing...';
+
     try {
-        const response = await fetch('run_ocr.php?document_id=' + doc.document_id + '&batch=1');
-        const text = await response.text();
-        
+        await fetch('run_ocr.php?document_id=' + doc.document_id + '&batch=1');
         element.className = 'progress-item success';
-        element.innerHTML = '✓ ' + doc.document_type + ' - Complete';
+        element.innerHTML = '<span class="icon">✓</span>' + doc.document_type + ' — Complete';
     } catch (error) {
         element.className = 'progress-item error';
-        element.innerHTML = '✗ ' + doc.document_type + ' - Failed';
+        element.innerHTML = '<span class="icon">✗</span>' + doc.document_type + ' — Failed';
     }
-    
+
     currentIndex++;
-    setTimeout(processNext, 500);
+    updateProgressBar();
+    processNext();
 }
 
-// Start processing
 processNext();
 </script>
 

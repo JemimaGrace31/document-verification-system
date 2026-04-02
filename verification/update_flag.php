@@ -1,22 +1,23 @@
 <?php
 require_once __DIR__.'/../config/db.php';
 
-$flag_id = $_POST['flag_id'];
-$status = $_POST['status'];
-$remark = $_POST['remark'];
+header('Content-Type: application/json');
+
+$flag_id = $_POST['flag_id'] ?? null;
+$status  = $_POST['status']  ?? null;
+$remark  = $_POST['remark']  ?? '';
+
+if (!$flag_id || !$status) {
+    echo json_encode(['ok' => false, 'error' => 'Missing fields']);
+    exit;
+}
 
 $stmt = $conn->prepare("
-UPDATE verification_flags
-SET verifier_status = :status,
-    verifier_remark = :remark
-WHERE flag_id = :id
+    UPDATE verification_flags
+    SET verifier_status = :status, verifier_remark = :remark
+    WHERE flag_id = :id
 ");
+$stmt->execute(['status' => $status, 'remark' => $remark, 'id' => $flag_id]);
 
-$stmt->execute([
-'status'=>$status,
-'remark'=>$remark,
-'id'=>$flag_id
-]);
-
-header("Location: ".$_SERVER['HTTP_REFERER']);
+echo json_encode(['ok' => true, 'status' => $status]);
 exit;

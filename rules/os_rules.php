@@ -4,47 +4,38 @@ function runOsRules(array $allDocuments): array
 {
     $flags = [];
 
-    /*  Mandatory Documents */
+    // Mandatory Documents
     $mandatoryDocs = [
-        'PHOTO'                    => 'Recently taken photograph',
-        'SCHOOL TC'                => 'TC / Migration certificate',
-        'PERMANENT RESIDENCE CERT' => 'Permanent Residence certificate'
+        'SCHOOL TC'            => 'TC / Migration certificate',
+        'NATIVITY_CERTIFICATE' => 'Nativity / Aadhaar card'
     ];
 
     foreach ($mandatoryDocs as $docType => $label) {
-        if (empty($allDocuments[$docType])) {
+        if (!isset($allDocuments[$docType]) && !isset($allDocuments['SCHOOL_TC'])) {
             $flags[] = [
-                'type' => 'CRITICAL',
+                'type'    => 'CRITICAL',
                 'message' => "Missing mandatory document: $label"
             ];
         }
     }
 
-    /* Permanent Residence Certificate Validation*/
-    if (!empty($allDocuments['PERMANENT RESIDENCE CERT'])) {
-        $cert = $allDocuments['PERMANENT RESIDENCE CERT'];
-
-        if (empty($cert)) {
-            $flags[] = [
-                'type' => 'WARNING',
-                'message' => 'Permanent Residence certificate uploaded but OCR extraction failed'
-            ];
-        } else {
-            // Check if state is Tamil Nadu (should NOT be)
-            if (!empty($cert['state'])) {
-                $state = strtoupper($cert['state']);
-                if (strpos($state, 'TAMIL NADU') !== false || strpos($state, 'TAMILNADU') !== false) {
-                    $flags[] = [
-                        'type' => 'CRITICAL',
-                        'message' => 'Candidate must not be a native of Tamil Nadu (OS category)'
-                    ];
-                }
-            } else {
+    // Nativity / Aadhaar - State must NOT be Tamil Nadu
+    $natDoc = $allDocuments['NATIVITY_CERTIFICATE'] ?? $allDocuments['nativity_certificate'] ?? null;
+    if ($natDoc) {
+        $cert = isset($natDoc[0]) ? $natDoc[0] : $natDoc;
+        if (!empty($cert['state'])) {
+            $state = strtoupper($cert['state']);
+            if (strpos($state, 'TAMIL NADU') !== false || strpos($state, 'TAMILNADU') !== false) {
                 $flags[] = [
-                    'type' => 'WARNING',
-                    'message' => 'State information could not be extracted from Permanent Residence certificate'
+                    'type'    => 'CRITICAL',
+                    'message' => 'Candidate must not be a native of Tamil Nadu (OS category)'
                 ];
             }
+        } else {
+            $flags[] = [
+                'type'    => 'WARNING',
+                'message' => 'State could not be extracted from Nativity/Aadhaar - manual verification required'
+            ];
         }
     }
 

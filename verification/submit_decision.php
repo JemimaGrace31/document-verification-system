@@ -28,17 +28,15 @@ if ($action === 'mark_verified') {
 
     $stmt = $conn->prepare("
         UPDATE application_verification
-        SET
-            verification_status = 'VERIFIED',
-            verifier_decision = 'VERIFIED',
-            assigned_verifier = :staff
+        SET verification_status = 'VERIFIED', verifier_decision = 'VERIFIED', assigned_verifier = :staff
         WHERE reg_seq = :seq
     ");
+    $stmt->execute(['seq' => $reg_seq, 'staff' => $userId]);
 
-    $stmt->execute([
-        'seq' => $reg_seq,
-        'staff' => $userId
-    ]);
+    $conn->prepare("
+        INSERT INTO staff_verification_log (staff_id, reg_seq, final_decision, remarks)
+        VALUES (:staff, :seq, 'VERIFIED', 'Marked as Verified')
+    ")->execute(['staff' => $userId, 'seq' => $reg_seq]);
 
     header("Location: ../documents/list.php?reg_seq=$reg_seq&msg=verified");
     exit;
@@ -47,17 +45,15 @@ if ($action === 'mark_verified') {
 
     $stmt = $conn->prepare("
         UPDATE application_verification
-        SET
-            verification_status = 'IN_PROGRESS',
-            verifier_decision = 'IN_PROGRESS',
-            assigned_verifier = :staff
+        SET verification_status = 'IN_PROGRESS', verifier_decision = 'IN_PROGRESS', assigned_verifier = :staff
         WHERE reg_seq = :seq
     ");
+    $stmt->execute(['seq' => $reg_seq, 'staff' => $userId]);
 
-    $stmt->execute([
-        'seq' => $reg_seq,
-        'staff' => $userId
-    ]);
+    $conn->prepare("
+        INSERT INTO staff_verification_log (staff_id, reg_seq, final_decision, remarks)
+        VALUES (:staff, :seq, 'IN_PROGRESS', 'Marked as In Progress')
+    ")->execute(['staff' => $userId, 'seq' => $reg_seq]);
 
     header("Location: ../documents/list.php?reg_seq=$reg_seq&msg=in_progress");
     exit;
@@ -73,17 +69,15 @@ if ($action === 'mark_verified') {
 
     $stmt = $conn->prepare("
         UPDATE application_verification
-        SET
-            admin_decision = :status,
-            admin_remark = :remarks
+        SET admin_decision = :status, admin_remark = :remarks
         WHERE reg_seq = :seq
     ");
+    $stmt->execute(['status' => $decision, 'remarks' => $remarks, 'seq' => $reg_seq]);
 
-    $stmt->execute([
-        'status' => $decision,
-        'remarks' => $remarks,
-        'seq' => $reg_seq
-    ]);
+    $conn->prepare("
+        INSERT INTO staff_verification_log (staff_id, reg_seq, final_decision, remarks)
+        VALUES (:staff, :seq, :decision, :remarks)
+    ")->execute(['staff' => $userId, 'seq' => $reg_seq, 'decision' => $decision, 'remarks' => $remarks]);
 
     header("Location: ../documents/list.php?reg_seq=$reg_seq&msg=decision_submitted");
     exit;

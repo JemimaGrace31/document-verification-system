@@ -13,9 +13,9 @@ class TransferCertificateExtractor
         }
 
         // Extract student name
-        if (preg_match('/(NAME OF THE STUDENT|STUDENT NAME|NAME)\\s*[:\\-]?\\s*([A-Z][A-Z\\s\\.]{4,60})/', $text, $m)) {
+        if (preg_match('/(NAME OF THE PUPIL|NAME OF THE STUDENT|STUDENT NAME)\\s*[:\\-]?\\s*([A-Z][A-Z\\s\\.]{4,60})/', $text, $m)) {
             $name = trim($m[2]);
-            if (!preg_match('/(FATHER|MOTHER|SCHOOL|CLASS)/', $name)) {
+            if (!preg_match('/(FATHER|MOTHER|SCHOOL|CLASS|COLLEGE)/', $name)) {
                 $fields['student_name'] = $name;
             }
         }

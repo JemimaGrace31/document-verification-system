@@ -25,6 +25,9 @@ class MarksheetExtractor
         elseif (preg_match('/BOARD OF INTERMEDIATE AND SECONDARY EDUCATION.*DHAKA/', $text)) {
             $fields['board'] = 'BANGLADESH_DHAKA';
         }
+        elseif (preg_match('/BOARD OF INTERMEDIATE EDUCATION.*A\.?P\.?|ANDHRA PRADESH.*INTERMEDIATE/', $text)) {
+            $fields['board'] = 'AP_BOARD';
+        }
         elseif (preg_match('/STATE BOARD OF SCHOOL EXAMINATIONS/', $text)) {
             $fields['board'] = 'STATE_BOARD_INDIA';
         }
@@ -148,6 +151,19 @@ class MarksheetExtractor
 
                 if ($total <= 200) {
                     $pcm[$key] = $total;
+                }
+            }
+
+            /*
+            Pattern Type 5: AP Board format
+            PHYSICS | 100 100 075 075
+            (max_part1 max_part2 scored_part1 scored_part2)
+            */
+            if (!isset($pcm[$key]) && preg_match('/' . $label . '[^\d]{0,30}\d{2,3}\s+\d{2,3}\s+(\d{2,3})\s+(\d{2,3})/', $text, $m)) {
+                $part1 = (int)$m[1];
+                $part2 = (int)$m[2];
+                if ($part1 <= 100 && $part2 <= 100) {
+                    $pcm[$key] = $part1 + $part2;
                 }
             }
         }
