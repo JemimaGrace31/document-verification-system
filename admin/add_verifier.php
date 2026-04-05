@@ -15,6 +15,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = trim($_POST['email']);
     $password = $_POST['password'];
 
+    $phone = trim($_POST['phone_number']);
+    $staff_code = trim($_POST['staff_code']);
+
     $stmt = $conn->prepare("SELECT staff_id FROM staff_users WHERE email = :email");
     $stmt->execute(['email' => $email]);
 
@@ -23,14 +26,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
         $conn->prepare("
-            INSERT INTO staff_users (username, email, password_hash, role, status)
-            VALUES (:username, :email, :password_hash, 'VERIFIER', 'ACTIVE')
-        ")->execute(['username' => $username, 'email' => $email, 'password_hash' => $passwordHash]);
+            INSERT INTO staff_users (username, email, password_hash, role, status, phone_number, staff_code)
+            VALUES (:username, :email, :password_hash, 'VERIFIER', 'ACTIVE', :phone, :staff_code)
+        ")->execute(['username' => $username, 'email' => $email, 'password_hash' => $passwordHash, 'phone' => $phone, 'staff_code' => $staff_code]);
         $success = "Verifier added successfully";
     }
 }
 
-$stmt = $conn->query("SELECT staff_id, username, email, role, status FROM staff_users ORDER BY role, username");
+$stmt = $conn->query("SELECT staff_id, username, email, phone_number, staff_code, role, status FROM staff_users ORDER BY role, username");
 $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html>
@@ -143,6 +146,14 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <label>Password</label>
                 <input type="password" name="password" required minlength="6" placeholder="Min. 6 characters">
             </div>
+            <div class="form-group">
+                <label>Phone Number</label>
+                <input type="text" name="phone_number" placeholder="Enter phone number">
+            </div>
+            <div class="form-group">
+                <label>Staff Code</label>
+                <input type="text" name="staff_code" placeholder="Enter staff code (e.g. EMP001)">
+            </div>
             <button type="submit" class="btn-submit">Add Verifier</button>
         </form>
     </div>
@@ -153,16 +164,20 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <table>
             <tr>
                 <th>ID</th>
+                <th>Staff Code</th>
                 <th>Username</th>
                 <th>Email</th>
+                <th>Phone</th>
                 <th>Role</th>
                 <th>Status</th>
             </tr>
             <?php foreach ($users as $user): ?>
             <tr>
                 <td><?= htmlspecialchars($user['staff_id']) ?></td>
+                <td><?= htmlspecialchars($user['staff_code'] ?? '—') ?></td>
                 <td><strong><?= htmlspecialchars($user['username']) ?></strong></td>
                 <td><?= htmlspecialchars($user['email']) ?></td>
+                <td><?= htmlspecialchars($user['phone_number'] ?? '—') ?></td>
                 <td>
                     <span class="badge <?= $user['role'] === 'ADMIN' ? 'badge-admin' : 'badge-verifier' ?>">
                         <?= htmlspecialchars($user['role']) ?>

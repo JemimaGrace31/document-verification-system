@@ -1,0 +1,75 @@
+Array
+(
+    [12TH MARKSHEET] => Array
+        (
+            [0] => Array
+                (
+                    [year] => 2025
+                    [board] => UNKNOWN
+                    [pcm_marks] => Array
+                        (
+                            [physics] => 45
+                            [chemistry] => 45
+                            [mathematics] => 90
+                        )
+
+                    [pcm_total] => 180
+                    [pcm_percentage] => 60
+                    [document_detected] => 1
+                )
+
+        )
+
+    [NATIVITY_CERTIFICATE] => Array
+        (
+            [0] => Array
+                (
+                    [state] => ANDHRA PRADESH
+                    [document_type] => NATIVITY_CERTIFICATE
+                    [document_detected] => 1
+                )
+
+        )
+
+    [PHOTO] => Array
+        (
+        )
+
+    [SCHOOL_TC] => Array
+        (
+            [0] => Array
+                (
+                    [class] => 2
+                    [document_detected] => 1
+                )
+
+        )
+
+    [SCHOOL TC] => Array
+        (
+            [0] => Array
+                (
+                    [class] => 2
+                    [document_detected] => 1
+                )
+
+        )
+
+    [10TH MARKSHEET] => Array
+        (
+            [0] => Array
+                (
+                    [year] => 2023
+                    [board] => UNKNOWN
+                    [pcm_marks] => Array
+                        (
+                            [physics] => 45
+                            [chemistry] => 45
+                        )
+
+                    [document_detected] => 1
+                )
+
+        )
+
+)

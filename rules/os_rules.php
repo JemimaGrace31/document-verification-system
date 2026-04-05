@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/rule_helpers.php';
 
 function runOsRules(array $allDocuments): array
 {
@@ -31,11 +32,6 @@ function runOsRules(array $allDocuments): array
                     'message' => 'Candidate must not be a native of Tamil Nadu (OS category)'
                 ];
             }
-        } else {
-            $flags[] = [
-                'type'    => 'WARNING',
-                'message' => 'State could not be extracted from Nativity/Aadhaar - manual verification required'
-            ];
         }
     }
 

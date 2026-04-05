@@ -34,7 +34,7 @@ class EmploymentCertificateExtractor
 
         /* ISSUE DATE (MANDATORY) */
         if (preg_match(
-            '/(DATED|DATE)\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/',
+            '/(DATED|DATE)\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/',
             $text,
             $m
         )) {
@@ -55,7 +55,7 @@ class EmploymentCertificateExtractor
 
     private static function normalizeDate(string $date): string
     {
-        $date = str_replace('/', '-', $date);
+        $date = str_replace(['/', '.'], '-', $date);
         [$d, $m, $y] = explode('-', $date);
         return sprintf('%04d-%02d-%02d', $y, $m, $d);
     }

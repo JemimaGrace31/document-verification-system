@@ -15,8 +15,10 @@ class NativityExtractor
             $fields['document_type'] = 'NATIVITY_CERTIFICATE';
         }
 
-        // Extract State - works for both Aadhaar ("State: Andhra Pradesh") and nativity cert
-        if (preg_match('/STATE\s*[:\-]?\s*([A-Z][A-Z\s]{3,40})(?:,|\s*PIN|$)/', $text, $m)) {
+        // Extract State
+        if (preg_match('/STATE\s*[:\-]?\s*([A-Z][A-Z\s]{3,40})(?:,|\s*PIN|\s*BELONGS|$)/', $text, $m)) {
+            $fields['state'] = trim($m[1]);
+        } elseif (preg_match('/OF\s+THE\s+STATE\s+([A-Z][A-Z\s]{3,40})(?:\.|,|$)/', $text, $m)) {
             $fields['state'] = trim($m[1]);
         }
 

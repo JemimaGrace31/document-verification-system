@@ -33,7 +33,7 @@ $stmt = $conn->query("
 $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 $stmt = $conn->query("
-    SELECT staff_id, username, email
+    SELECT staff_id, username, email, phone_number, staff_code
     FROM staff_users
     WHERE role = 'VERIFIER' AND status = 'ACTIVE'
     ORDER BY username
@@ -159,7 +159,8 @@ $verifiers = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <?php foreach ($verifiers as $v): ?>
                                 <option value="<?= $v['staff_id'] ?>"
                                     <?= ($v['staff_id'] == $cat['staff_id']) ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($v['username']) ?> (<?= htmlspecialchars($v['email']) ?>)
+                                    <?= htmlspecialchars($v['username']) ?>
+                                    <?php if ($v['staff_code']): ?>(<?= htmlspecialchars($v['staff_code']) ?>)<?php endif; ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>

@@ -256,7 +256,7 @@ if ($userRole === 'ADMIN') {
                 <?php
                     $status = 'PENDING';
                     if ($app['admin_decision'] === 'APPROVED') $status = 'APPROVED';
-                    elseif ($app['admin_decision'] === 'REJECTED') $status = 'REJECTED';
+                    elseif ($app['admin_decision'] === 'RECLARIFICATION') $status = 'RECLARIFICATION';
                     elseif ($app['verification_status'] === 'VERIFIED') $status = 'VERIFIED';
                     elseif ($app['verification_status'] === 'IN_PROGRESS') $status = 'IN_PROGRESS';
                 ?>
@@ -267,8 +267,8 @@ if ($userRole === 'ADMIN') {
                     <td>
                         <?php if ($status === 'APPROVED'): ?>
                             <span class="badge badge-approved">APPROVED</span>
-                        <?php elseif ($status === 'REJECTED'): ?>
-                            <span class="badge badge-rejected">REJECTED</span>
+                        <?php elseif ($status === 'RECLARIFICATION'): ?>
+                            <span class="badge badge-warning">RE-CLARIFICATION</span>
                         <?php elseif ($status === 'VERIFIED'): ?>
                             <span class="badge badge-verified">VERIFIED</span>
                         <?php elseif ($status === 'IN_PROGRESS'): ?>

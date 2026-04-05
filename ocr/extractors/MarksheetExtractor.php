@@ -28,7 +28,7 @@ class MarksheetExtractor
         elseif (preg_match('/BOARD OF INTERMEDIATE EDUCATION.*A\.?P\.?|ANDHRA PRADESH.*INTERMEDIATE/', $text)) {
             $fields['board'] = 'AP_BOARD';
         }
-        elseif (preg_match('/STATE BOARD OF SCHOOL EXAMINATIONS/', $text)) {
+        elseif (preg_match('/STATE\s+BOARD\s+OF\s+SCH[A-Z]{2,4}L\s+EXAMINATIONS|TAMILNADU.*EXAMINATION|DEPARTMENT\s+OF\s+GOVERNMENT\s+EXAMINATIONS/', $text)) {
             $fields['board'] = 'STATE_BOARD_INDIA';
         }
         elseif (preg_match('/CAMBRIDGE|ORDINARY LEVEL|GCE/', $text)) {

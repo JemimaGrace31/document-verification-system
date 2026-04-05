@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/rule_helpers.php';
 
 function runCiwgcRules(array $allDocuments): array
 {
@@ -14,16 +15,6 @@ function runCiwgcRules(array $allDocuments): array
         'OMAN',
         'BAHRAIN'
     ];
-
-    /* Helper function to find document by any variation */
-    function findDocument($allDocuments, $variations) {
-        foreach ($variations as $key) {
-            if (!empty($allDocuments[$key])) {
-                return $allDocuments[$key];
-            }
-        }
-        return null;
-    }
 
     // Mandatory Documents
   

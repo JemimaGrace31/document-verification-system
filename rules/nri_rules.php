@@ -1,22 +1,13 @@
 
 
 <?php
+require_once __DIR__ . '/rule_helpers.php';
 
 function runNriRules(array $allDocuments): array
 {
     $flags = [];
     $cutoffDate = '2025-03-01';
     $today = date('Y-m-d');
-
-    // Helper function to find document by any variation 
-    function findDocument($allDocuments, $variations) {
-        foreach ($variations as $key) {
-            if (!empty($allDocuments[$key])) {
-                return $allDocuments[$key];
-            }
-        }
-        return null;
-    }
 
     // Mandatory Documents
     
@@ -51,28 +42,12 @@ function runNriRules(array $allDocuments): array
 
     //NRI CERTIFICATE
     if (!empty($allDocuments['NRI CERTIFICATE'])) {
-
         foreach ($allDocuments['NRI CERTIFICATE'] as $nri) {
-
-            if (empty($nri)) {
-                $flags[] = [
-                    'type' => 'WARNING',
-                    'message' => 'NRI certificate uploaded but OCR extraction failed'
-                ];
-                continue;
-            }
-
+            if (empty($nri)) continue;
             if (!empty($nri['issue_date']) && $nri['issue_date'] < $cutoffDate) {
                 $flags[] = [
                     'type' => 'CRITICAL',
                     'message' => "NRI certificate issued before 1 March 2025 ({$nri['issue_date']})"
-                ];
-            }
-
-            if (empty($nri['issue_date'])) {
-                $flags[] = [
-                    'type' => 'WARNING',
-                    'message' => 'Unable to detect NRI certificate issue date'
                 ];
             }
         }
@@ -80,24 +55,14 @@ function runNriRules(array $allDocuments): array
 
     // EMPLOYMENT
     if (!empty($allDocuments['EMPLOYMENT CERTIFICATE'])) {
-
         foreach ($allDocuments['EMPLOYMENT CERTIFICATE'] as $emp) {
-
-            if (empty($emp)) {
-                $flags[] = [
-                    'type' => 'WARNING',
-                    'message' => 'Employment certificate uploaded but OCR extraction failed'
-                ];
-                continue;
-            }
-
+            if (empty($emp)) continue;
             if (!empty($emp['issue_date']) && $emp['issue_date'] < $cutoffDate) {
                 $flags[] = [
                     'type' => 'CRITICAL',
                     'message' => "Employment certificate issued before 1 March 2025 ({$emp['issue_date']})"
                 ];
             }
-
             if (
                 (!empty($emp['employment_type']) && $emp['employment_type'] === 'SEAFARER') ||
                 (!empty($emp['designation']) && stripos($emp['designation'], 'SEAFARER') !== false)
@@ -114,30 +79,15 @@ function runNriRules(array $allDocuments): array
 
     // PASSPORT
     if (!empty($allDocuments['PASSPORT'])) {
-
         foreach ($allDocuments['PASSPORT'] as $pass) {
-
-            if (empty($pass)) {
-                $flags[] = [
-                    'type' => 'WARNING',
-                    'message' => 'Passport uploaded but OCR extraction failed'
-                ];
-                continue;
-            }
-
-            if (!empty($pass['nationality']) &&
-                strtoupper($pass['nationality']) !== 'INDIAN') {
-
+            if (empty($pass)) continue;
+            if (!empty($pass['nationality']) && strtoupper($pass['nationality']) !== 'INDIAN') {
                 $flags[] = [
                     'type' => 'CRITICAL',
                     'message' => "Passport nationality is not Indian ({$pass['nationality']})"
                 ];
             }
-
-            if (!empty($pass['expiry_date']) &&
-                $pass['expiry_date'] !== '1970-01-01' &&
-                $pass['expiry_date'] < $today) {
-
+            if (!empty($pass['expiry_date']) && $pass['expiry_date'] !== '1970-01-01' && $pass['expiry_date'] < $today) {
                 $flags[] = [
                     'type' => 'CRITICAL',
                     'message' => "Passport expired on {$pass['expiry_date']}"
@@ -148,21 +98,9 @@ function runNriRules(array $allDocuments): array
 
     // VISA
     if (!empty($allDocuments['VISA'])) {
-
         foreach ($allDocuments['VISA'] as $visa) {
-
-            if (empty($visa)) {
-                $flags[] = [
-                    'type' => 'WARNING',
-                    'message' => 'Visa uploaded but OCR extraction failed'
-                ];
-                continue;
-            }
-
-            if (!empty($visa['expiry_date']) &&
-                $visa['expiry_date'] !== '1970-01-01' &&
-                $visa['expiry_date'] < $today) {
-
+            if (empty($visa)) continue;
+            if (!empty($visa['expiry_date']) && $visa['expiry_date'] !== '1970-01-01' && $visa['expiry_date'] < $today) {
                 $flags[] = [
                     'type' => 'CRITICAL',
                     'message' => "Visa / residence permit expired on {$visa['expiry_date']}"
@@ -172,28 +110,10 @@ function runNriRules(array $allDocuments): array
     }
 
     // BANK
-   
     $bankDoc = findDocument($allDocuments, ['NRI BANK STATEMENT', 'BANK STATEMENT']);
-    
     if ($bankDoc) {
         foreach ($bankDoc as $bank) {
-
-            if (empty($bank)) {
-                $flags[] = [
-                    'type' => 'WARNING',
-                    'message' => 'Bank statement uploaded but OCR extraction failed'
-                ];
-                continue;
-            }
-
-            if (!empty($bank['account_type']) &&
-                stripos($bank['account_type'], 'NRE') === false) {
-
-                $flags[] = [
-                    'type' => 'WARNING',
-                    'message' => 'Bank account does not appear to be an NRE account'
-                ];
-            }
+            if (empty($bank)) continue;
         }
     }
 

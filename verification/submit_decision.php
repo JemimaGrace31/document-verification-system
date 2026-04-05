@@ -63,8 +63,8 @@ if ($action === 'mark_verified') {
     $decision = $_POST['decision'] ?? '';
     $remarks = trim($_POST['remarks'] ?? '');
 
-    if ($decision === 'REJECTED' && empty($remarks)) {
-        die("Remarks are mandatory for rejection");
+    if ($decision === 'RECLARIFICATION' && empty($remarks)) {
+        die("Remarks are mandatory for re-clarification");
     }
 
     $stmt = $conn->prepare("

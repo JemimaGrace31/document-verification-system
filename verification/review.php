@@ -150,44 +150,29 @@ $allDocuments = [];
 
 foreach ($allDocs as $doc) {
     $fields = json_decode($doc['extracted_fields'] ?? '{}', true) ?? [];
-    
-    // Map document type names
-    $mappedType = ($doc['document_type'] === 'TENTH_MARKSHEET') ? '10TH MARKSHEET' : 
+
+    // Map uploaded document type to rule engine key
+    $mappedType = ($doc['document_type'] === 'TENTH_MARKSHEET') ? '10TH MARKSHEET' :
                   (($doc['document_type'] === 'HSC_MARKSHEET') ? '12TH MARKSHEET' : $doc['document_type']);
 
+    // Always register the document exists under its uploaded slot
+    $allDocuments[$mappedType] = [];
+
     if (empty($fields) || (isset($fields['note']) && $fields['note'] === 'No data extracted')) {
-        // No OCR data - still add to allDocuments as empty to track document exists
-        $allDocuments[$mappedType] = [];
         continue;
     }
 
-    // Check if this is multi-page extraction (grouped by type)
-    foreach ($fields as $key => $value) {
-        // If value is an array of documents (multi-page)
-        if (is_array($value) && isset($value[0]) && is_array($value[0])) {
-            // Map MARKSHEET to uploaded document type (10TH/12TH MARKSHEET)
-            if ($key === 'MARKSHEET') {
-                $allDocuments[$mappedType] = $value[0];
-            } else {
-                // Multiple documents of same type
-                $allDocuments[$key] = $value;
-            }
-        } 
-        // If it's a single document with fields
-        elseif (is_array($value) && !empty($value)) {
-            // Check if it's a document type key
-            if (in_array($key, ['PASSPORT', 'VISA', 'NRI CERTIFICATE', 'EMPLOYMENT CERTIFICATE', 'BANK STATEMENT', 'BIRTH CERTIFICATE', 'MARKSHEET', '10TH MARKSHEET', '12TH MARKSHEET', 'SCHOOL TC', 'NATIVITY_CERTIFICATE'])) {
-                // Map MARKSHEET to uploaded document type
-                if ($key === 'MARKSHEET') {
-                    $allDocuments[$mappedType] = $value;
-                } else {
-                    $allDocuments[$key] = $value;
-                }
-            } else {
-                // It's a single document, use uploaded document type with mapping
-                $allDocuments[$mappedType] = $fields;
-                break;
-            }
+    foreach ($fields as $ocrKey => $value) {
+        if (!is_array($value)) continue;
+
+        // Keep as array of documents [{...}] — do NOT unwrap
+        $data = (isset($value[0]) && is_array($value[0])) ? $value : [$value];
+
+        if ($ocrKey === 'MARKSHEET') {
+            $allDocuments[$mappedType] = $data;
+        } else {
+            $allDocuments[$ocrKey] = $data;
+            $allDocuments[$mappedType] = $data;
         }
     }
 }
@@ -240,8 +225,7 @@ $stmt = $conn->prepare("
 SELECT *
 FROM verification_flags
 WHERE reg_seq = :seq
-AND verifier_status != 'RESOLVED'
-ORDER BY severity DESC
+ORDER BY severity DESC, verifier_status ASC
 ");
 
 $stmt->execute(['seq'=>$reg_seq]);
@@ -293,6 +277,7 @@ if ($selectedDocId) {
         .ocr-section h4,.flags-section h4{margin:0 0 6px;font-size:13px;}
         .ocr-section pre{background:#1e1e1e;color:#00ff9d;padding:8px;border-radius:5px;font-size:11px;max-height:180px;overflow:auto;margin:0;}
         .flag-item{padding:7px;margin:5px 0;border-radius:5px;background:#f8f9fa;font-size:12px;}
+        .flag-resolved{background:#f0fff4;border-left:3px solid #28a745;opacity:0.75;}
         .decision-form{border-left:4px solid #007bff;}
         .decision-form h3{margin:0 0 6px;font-size:13px;}
         .decision-form button{background:#007bff;color:white;padding:6px 16px;border:none;border-radius:5px;font-size:12px;cursor:pointer;}
@@ -362,15 +347,24 @@ if ($selectedDocId) {
                 <p style="color:green;font-weight:bold;margin:0;">✓ All validation checks passed</p>
             <?php else: ?>
                 <?php foreach ($dbFlags as $flag): ?>
-                <div class="flag-item" id="flag-<?= $flag['flag_id'] ?>">
-                    <strong><?= $flag['severity'] === 'HIGH' ? '🔴' : '⚠️' ?> <?= htmlspecialchars($flag['description']) ?></strong>
+                <?php $resolved = $flag['verifier_status'] === 'RESOLVED'; ?>
+                <div class="flag-item <?= $resolved ? 'flag-resolved' : '' ?>" id="flag-<?= $flag['flag_id'] ?>">
+                    <strong>
+                        <?= $flag['severity'] === 'HIGH' ? '🔴' : '⚠️' ?>
+                        <?= htmlspecialchars($flag['description']) ?>
+                        <?php if ($resolved): ?>
+                            <span style="font-size:11px;color:#28a745;margin-left:6px;">✓ Resolved</span>
+                        <?php endif; ?>
+                    </strong>
+                    <?php if ($flag['verifier_remark']): ?>
+                        <div style="font-size:11px;color:#666;margin-top:3px;">📝 <?= htmlspecialchars($flag['verifier_remark']) ?></div>
+                    <?php endif; ?>
                     <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
                         <select id="status-<?= $flag['flag_id'] ?>" style="font-size:12px;">
-                            <option value="OPEN">Open</option>
-                            <option value="RESOLVED">Resolved</option>
-                            <option value="IGNORED">Ignored</option>
+                            <option value="OPEN" <?= $flag['verifier_status'] === 'OPEN' ? 'selected' : '' ?>>Open</option>
+                            <option value="RESOLVED" <?= $flag['verifier_status'] === 'RESOLVED' ? 'selected' : '' ?>>Resolved</option>
                         </select>
-                        <input type="text" id="remark-<?= $flag['flag_id'] ?>" placeholder="Remark" style="flex:1;font-size:12px;">
+                        <input type="text" id="remark-<?= $flag['flag_id'] ?>" placeholder="Remark" value="<?= htmlspecialchars($flag['verifier_remark'] ?? '') ?>" style="flex:1;font-size:12px;">
                         <button onclick="updateFlag(<?= $flag['flag_id'] ?>)" style="font-size:12px;padding:3px 10px;background:#007bff;color:white;border:none;border-radius:4px;cursor:pointer;">Update</button>
                     </div>
                 </div>
@@ -389,9 +383,9 @@ if ($selectedDocId) {
                     <input type="hidden" name="reg_seq" value="<?= $reg_seq ?>">
                     <input type="hidden" name="action" value="admin_decision">
                     <label><input type="radio" name="decision" value="APPROVED" required> <strong>Approve</strong></label>&nbsp;&nbsp;
-                    <label><input type="radio" name="decision" value="REJECTED"> <strong>Reject</strong></label><br><br>
-                    <textarea name="remarks" rows="2" placeholder="Remarks (required if rejecting)"></textarea><br><br>
-                    <button type="submit" style="background:#28a745;">Submit Final Decision</button>
+                    <label><input type="radio" name="decision" value="RECLARIFICATION"> <strong>Re-clarification</strong></label><br><br>
+                    <textarea name="remarks" rows="2" placeholder="Remarks (required for re-clarification, optional for approval)"></textarea><br><br>
+                    <button type="submit" style="background:#28a745;">Submit Decision</button>
                 </form>
             <?php else: ?>
                 <h3>Verifier Action</h3>
@@ -445,11 +439,15 @@ async function updateFlag(flagId) {
 
     if (data.ok) {
         if (status === 'RESOLVED') {
-            item.style.opacity = '0';
-            item.style.transition = 'opacity 0.3s';
-            setTimeout(() => item.remove(), 300);
+            item.classList.add('flag-resolved');
+            const badge = item.querySelector('.resolved-badge');
+            if (!badge) {
+                item.querySelector('strong').insertAdjacentHTML('beforeend', ' <span class="resolved-badge" style="font-size:11px;color:#28a745;margin-left:6px;">✓ Resolved</span>');
+            }
         } else {
-            item.style.background = status === 'IGNORED' ? '#fff3cd' : '#f8f9fa';
+            item.classList.remove('flag-resolved');
+            const badge = item.querySelector('.resolved-badge');
+            if (badge) badge.remove();
         }
     }
 }

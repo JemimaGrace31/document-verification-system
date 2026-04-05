@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/rule_helpers.php';
 require_once __DIR__ . '/../config/ldc_sids_countries.php';
 
 function runForeignRules(array $allDocuments): array
@@ -8,7 +9,7 @@ function runForeignRules(array $allDocuments): array
 
     // Mandatory Documents
 
-    if (empty($allDocuments['PASSPORT'])) {
+    if (!findDocument($allDocuments, ['PASSPORT'])) {
         $flags[] = [
             'type' => 'CRITICAL',
             'message' => 'Passport of candidate is mandatory'
@@ -16,9 +17,9 @@ function runForeignRules(array $allDocuments): array
     }
 
     if (
-        empty($allDocuments['VISA']) &&
-        empty($allDocuments['PIO CARD']) &&
-        empty($allDocuments['OCI CARD'])
+        !findDocument($allDocuments, ['VISA']) &&
+        !findDocument($allDocuments, ['PIO CARD']) &&
+        !findDocument($allDocuments, ['OCI CARD'])
     ) {
         $flags[] = [
             'type' => 'CRITICAL',
@@ -27,8 +28,8 @@ function runForeignRules(array $allDocuments): array
     }
 
     if (
-        ( !isset($allDocuments['SCHOOL TC']) || empty($allDocuments['SCHOOL TC']) ) &&
-        ( !isset($allDocuments['MIGRATION CERTIFICATE']) || empty($allDocuments['MIGRATION CERTIFICATE']) )
+        !findDocument($allDocuments, ['SCHOOL TC']) &&
+        !findDocument($allDocuments, ['MIGRATION CERTIFICATE'])
     ) {
         $flags[] = [
             'type' => 'CRITICAL',

@@ -34,14 +34,18 @@ function detectDocumentType(string $text): string
 {
     $text = strtoupper($text);
 
-    if (preg_match('/UNIQUE IDENTIFICATION AUTHORITY|YOUR AADHAAR NO|AADHAAR/', $text))
+    if (preg_match('/UNIQUE IDENTIFICATION AUTHORITY|YOUR AADHAAR NO|AADHAAR|NATIVITY|CASTE\s*CERTIFICATE|COMMUNITY\s*CERTIFICATE|BACKWARD\s*CLASS|TAHSILDAR/', $text))
         return 'NATIVITY_CERTIFICATE';
 
-    if (preg_match('/MARK\s*SHEET|MARKS STATEMENT|MEMORANDUM OF MARKS|SECONDARY SCHOOL EXAMINATION|SENIOR SCHOOL CERTIFICATE|REPORT\s*CARD|ACADEMIC\s*YEAR/', $text))
+    // TRANSFER CERTIFICATE must be checked BEFORE marksheet
+    if (preg_match('/TRANSFER\s*CERTIFICATE|MIGRATION\s*CERTIFICATE|STUDY\s*AND\s*CONDUCT\s*CERTIFICATE/', $text))
+        return 'SCHOOL TC';
+
+    // MARKSHEET
+    if (preg_match('/SECONDARY\s*SCHOOL\s*LEAVING\s*CERTIFICATE|SECONDARY\s*SCHOOL\s*CERTIFICATE|MARKS\s*OBTAINED|MARK\s*SHEET|MARKS\s*STATEMENT|MEMORANDUM\s*OF\s*MARKS|SENIOR\s*SCHOOL\s*CERTIFICATE|REPORT\s*CARD|ACADEMIC\s*YEAR|STATEMENT\s*OF\s*MARKS|SSC\s*EXAMINATION|BOARD\s*OF\s*SECONDARY\s*EDUCATION|INTERMEDIATE\s*PUBLIC\s*EXAMINATIONS|BOARD\s*OF\s*INTERMEDIATE/', $text))
         return 'MARKSHEET';
 
-    
-    if (preg_match('/TRANSFER\s*CERTIFICATE|SCHOOL\s*LEAVING\s*CERTIFICATE|MIGRATION\s*CERTIFICATE|\bT\.?C\.?\b/', $text))
+    if (preg_match('/SCHOOL\s*LEAVING\s*CERTIFICATE/', $text))
         return 'SCHOOL TC';
 
     if (preg_match('/ACCOUNT\s*STATEMENT|NRE|NRO|BANK\s*STATEMENT/', $text))
@@ -54,10 +58,10 @@ function detectDocumentType(string $text): string
         return 'PIO CARD';
 
     // UNIVERSAL PASSPORT DETECTION (ICAO MRZ BASED)
-    if (preg_match('/P<[A-Z]{3}/', $text)) 
+    if (preg_match('/P<[A-Z]{3}/', $text))
         return 'PASSPORT';
 
-    if (preg_match('/RESIDENCE\s*PERMIT|UNITED\s*ARAB\s*EMIRATES.*RESIDENCE/', $text))
+    if (preg_match('/RESIDENCE\s*PERMIT|UNITED\s*ARAB\s*EMIRATES.*RESIDENCE|RESIDENT\s*IDENTITY|MINISTRY\s*OF\s*INTERIOR/', $text))
         return 'VISA';
 
     if (preg_match('/VISA/', $text))
