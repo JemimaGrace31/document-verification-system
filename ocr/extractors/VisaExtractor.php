@@ -16,9 +16,9 @@ class VisaExtractor
             $fields['visa_number'] = trim($m[2]);
         }
 
-        /* PASSPORT NUMBER */
-        if (preg_match('/([A-Z]\d{7,8})/', $text, $m)) {
-            $fields['passport_number'] = trim($m[1]);
+        /* VISA/STICKER NUMBER */
+        if (preg_match('/([A-Z]{1,2}\d{7,9})/', $text, $m)) {
+            $fields['visa_number'] = trim($m[1]);
         }
 
         /* HOLDER NAME  */
@@ -51,21 +51,9 @@ class VisaExtractor
         }
 
         /* EXPIRY DATE  */
-        //  DD/MM/YYYY format
-        if (preg_match('/(\d{2}\/\d{2}\/\d{4})\s*(?:[^\d]|$)/', $text, $matches)) {
-            $dates = [];
-            preg_match_all('/(\d{2}\/\d{2}\/\d{4})/', $text, $allDates);
-            if (count($allDates[1]) >= 2) {
-                // First date is usually expiry, second is issue
-                $fields['expiry_date'] = self::normalizeDate($allDates[1][0]);
-                $fields['issue_date'] = self::normalizeDate($allDates[1][1]);
-            } elseif (count($allDates[1]) == 1) {
-                $fields['expiry_date'] = self::normalizeDate($allDates[1][0]);
-            }
-        }
-        // With label
-        elseif (preg_match(
-            '/(EXPIRY|EXPIRES|VALID\s+UNTIL|VALID\s+TO)[:\s]*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})/i',
+        // With label only - don't pick up unlabelled dates
+        if (preg_match(
+            '/(EXPIRY|EXPIRES|VALID\s+UNTIL|VALID\s+TO|DATE\s+OF\s+EXPIRY)[:\s]*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})/i',
             $text,
             $m
         )) {
@@ -75,6 +63,12 @@ class VisaExtractor
         /* ISSUING COUNTRY */
         if (preg_match('/UNITED\s+ARAB\s+EMIRATES/', $text)) {
             $fields['issuing_country'] = 'UNITED ARAB EMIRATES';
+        } elseif (preg_match('/V<IND|VIND/', $text)) {
+            $fields['issuing_country'] = 'INDIA';
+            $fields['permit_type'] = 'INDIAN VISA';
+        } elseif (preg_match('/OVERSEAS\s*CITIZEN\s*OF\s*INDIA|\bOCI\b/', $text)) {
+            $fields['issuing_country'] = 'INDIA';
+            $fields['permit_type'] = 'OCI CARD';
         } elseif (preg_match('/(ISSUED\s*BY|ISSUING\s*COUNTRY)[:\s]*([A-Z\s]{3,30})/i', $text, $m)) {
             $fields['issuing_country'] = trim($m[2]);
         }

@@ -170,9 +170,20 @@ foreach ($allDocs as $doc) {
 
         if ($ocrKey === 'MARKSHEET') {
             $allDocuments[$mappedType] = $data;
+            // Strip PCM marks from 10th marksheet — only needed from 12th
+            if ($mappedType === '10TH MARKSHEET') {
+                foreach ($allDocuments[$mappedType] as &$entry) {
+                    unset($entry['pcm_marks'], $entry['pcm_total'], $entry['pcm_percentage']);
+                }
+                unset($entry);
+            }
         } else {
             $allDocuments[$ocrKey] = $data;
             $allDocuments[$mappedType] = $data;
+            // If OCI/PIO card uploaded in VISA slot, also register under its detected key
+            if (in_array($ocrKey, ['OCI CARD', 'PIO CARD']) && $mappedType === 'VISA') {
+                $allDocuments[$ocrKey] = $data;
+            }
         }
     }
 }

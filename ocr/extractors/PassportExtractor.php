@@ -13,7 +13,8 @@ class PassportExtractor
            MRZ EXTRACTION (STRICT 2-LINE ICAO FORMAT)
         ===================================================== */
 
-        if (preg_match_all('/P<[A-Z0-9<]{40,}/', $text, $mrzMatches)) {
+        if (preg_match_all('/P[A-Z<][A-Z]{3}[A-Z<]{35,}/', $text, $mrzMatches) ||
+            preg_match_all('/P[A-Z]{1,2}[A-Z]{3}[A-Z<]{30,}/', $text, $mrzMatches)) {
 
             $mrzLines = array_values($mrzMatches[0]);
 
@@ -84,13 +85,35 @@ class PassportExtractor
         ===================================================== */
 
         if (empty($fields['passport_number']) &&
-            preg_match('/PASSPORT\s*(?:NO|NUMBER)[:\s]*([A-Z0-9]{6,12})/i', $text, $m)) {
+            preg_match('/PASSPORT\s*(?:NO|NUMBER|N[OQ])[:\s]*([A-Z0-9]{6,12})/i', $text, $m)) {
             $fields['passport_number'] = $m[1];
+        }
+
+        // Fallback: extract from personal data page (Bangladesh/other passports)
+        if (empty($fields['passport_number']) &&
+            preg_match('/PASSPORT\s*N[OQ\.][^A-Z0-9]{0,5}([A-Z][0-9]{7,9})/i', $text, $m)) {
+            $fields['passport_number'] = trim($m[1]);
         }
 
         if (empty($fields['nationality']) &&
             preg_match('/NATIONALITY[:\s]*([A-Z\s]+)/i', $text, $m)) {
             $fields['nationality'] = trim($m[1]);
+        }
+
+        // Singapore / other passport personal data page fallback
+        if (empty($fields['nationality'])) {
+            if (preg_match('/SINGAPORE\s*CITIZEN/', $text)) {
+                $fields['nationality'] = 'SINGAPOREAN';
+                $fields['country_code'] = 'SGP';
+            } elseif (preg_match('/BANGLADESHI/', $text)) {
+                $fields['nationality'] = 'BANGLADESHI';
+                $fields['country_code'] = 'BGD';
+            }
+        }
+
+        if (empty($fields['expiry_date']) &&
+            preg_match('/(?:DATE\s*OF\s*EXPIRY|EXPIRY)[^\d]{0,10}(\d{1,2}\s+[A-Z]{3}\s+\d{4})/i', $text, $m)) {
+            $fields['expiry_date'] = date('Y-m-d', strtotime($m[1]));
         }
 
         if (preg_match('/PLACE\s*OF\s*BIRTH[:\s]*([A-Z\s,]+)/i', $text, $m)) {

@@ -1,0 +1,5 @@
+Error, cannot read input file C:\Users\Jemima\AppData\Local\Temp/left_rotated_49.png: No such file or directory
+Error during processing.
+
+GL MADHU
+18.02.202

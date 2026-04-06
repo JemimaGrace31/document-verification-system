@@ -62,6 +62,12 @@ $grandRejected = array_sum(array_column($nriSummary, 'rejected')) + ($osStats['r
         header h2{margin:0;font-size:18px;}
         .header-right{display:flex;align-items:center;gap:12px;font-size:13px;}
         .header-right span{opacity:0.8;}
+        .btn-back{
+            padding:7px 16px;background:rgba(255,255,255,0.15);
+            color:white;border:1px solid rgba(255,255,255,0.3);
+            border-radius:6px;text-decoration:none;font-size:13px;
+        }
+        .btn-back:hover{background:rgba(255,255,255,0.25);}
         .btn-logout{
             padding:7px 16px;background:rgba(255,255,255,0.15);
             color:white;border:1px solid rgba(255,255,255,0.3);
@@ -120,6 +126,7 @@ $grandRejected = array_sum(array_column($nriSummary, 'rejected')) + ($osStats['r
 <header>
     <h2>🎓 UG Document Verification</h2>
     <div class="header-right">
+        <a href="../dashboard/dashboard.php" class="btn-back">← Dashboard</a>
         <span>👤 <?= htmlspecialchars($_SESSION['username']) ?></span>
         <a href="../auth/logout.php" class="btn-logout">Logout</a>
     </div>

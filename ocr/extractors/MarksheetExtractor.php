@@ -22,7 +22,7 @@ class MarksheetExtractor
         if (preg_match('/CENTRAL BOARD OF SECONDARY EDUCATION|CBSE/', $text)) {
             $fields['board'] = 'CBSE';
         }
-        elseif (preg_match('/BOARD OF INTERMEDIATE AND SECONDARY EDUCATION.*DHAKA/', $text)) {
+        elseif (preg_match('/BOARD OF INTERMEDIATE AND SECONDARY EDUCATION.*DHAKA|BANGLADESH.*SECONDARY|SSC.*EXAMINATION.*BANGLADESH|HSC.*EXAMINATION.*BANGLADESH/', $text)) {
             $fields['board'] = 'BANGLADESH_DHAKA';
         }
         elseif (preg_match('/BOARD OF INTERMEDIATE EDUCATION.*A\.?P\.?|ANDHRA PRADESH.*INTERMEDIATE/', $text)) {
@@ -56,7 +56,7 @@ class MarksheetExtractor
         /* STUDENT NAME */
 
         if (preg_match(
-            '/(NAME OF THE CANDIDATE|CANDIDATE NAME|NAME OF STUDENT|STUDENT NAME)\s*[:\-]?\s*([A-Z][A-Z\s\.]{4,60})/',
+            '/(NAME OF THE CANDIDATE|CANDIDATE NAME|NAME OF STUDENT|STUDENT NAME|NAME-OR STUDENT|NAME OR STUDENT)\s*[:\-]?\s*([A-Z][A-Z\s\.]{4,60})/',
             $text,
             $m
         )) {
@@ -86,7 +86,7 @@ class MarksheetExtractor
 
         if ($fields['board'] === 'BANGLADESH_DHAKA') {
 
-            if (preg_match_all('/GPA\s*[:\-]?\s*(\d+\.\d+)/', $text, $gpaMatches)) {
+            if (preg_match_all('/GPA\s*[:\-=]?\s*(\d+\.\d+)/', $text, $gpaMatches)) {
 
                 $gpa = end($gpaMatches[1]);
                 $fields['gpa'] = (float)$gpa;

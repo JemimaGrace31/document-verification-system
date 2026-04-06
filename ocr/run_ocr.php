@@ -38,17 +38,17 @@ function detectDocumentType(string $text): string
         return 'NATIVITY_CERTIFICATE';
 
     // TRANSFER CERTIFICATE must be checked BEFORE marksheet
-    if (preg_match('/TRANSFER\s*CERTIFICATE|MIGRATION\s*CERTIFICATE|STUDY\s*AND\s*CONDUCT\s*CERTIFICATE/', $text))
+    if (preg_match('/TRANSFER\s*CERTIFICATE|MIGRATION\s*CERTIFICATE|STUDY\s*AND\s*CONDUCT\s*CERTIFICATE|\bTESTIMONIAL\b/', $text))
         return 'SCHOOL TC';
 
     // MARKSHEET
-    if (preg_match('/SECONDARY\s*SCHOOL\s*LEAVING\s*CERTIFICATE|SECONDARY\s*SCHOOL\s*CERTIFICATE|MARKS\s*OBTAINED|MARK\s*SHEET|MARKS\s*STATEMENT|MEMORANDUM\s*OF\s*MARKS|SENIOR\s*SCHOOL\s*CERTIFICATE|REPORT\s*CARD|ACADEMIC\s*YEAR|STATEMENT\s*OF\s*MARKS|SSC\s*EXAMINATION|BOARD\s*OF\s*SECONDARY\s*EDUCATION|INTERMEDIATE\s*PUBLIC\s*EXAMINATIONS|BOARD\s*OF\s*INTERMEDIATE/', $text))
+    if (preg_match('/SECONDARY\s*SCHOOL\s*LEAVING\s*CERTIFICATE|SECONDARY\s*SCHOOL\s*CERTIFICATE|MARKS\s*OBTAINED|MARK\s*SHEET|MARKS\s*STATEMENT|MEMORANDUM\s*OF\s*MARKS|SENIOR\s*SCHOOL\s*CERTIFICATE|REPORT\s*CARD|ACADEMIC\s*YEAR|STATEMENT\s*OF\s*MARKS|SSC\s*EXAMINATION|BOARD\s*OF\s*SECONDARY\s*EDUCATION|INTERMEDIATE\s*PUBLIC\s*EXAMINATIONS|BOARD\s*OF\s*INTERMEDIATE|HIGHER\s*SECONDARY\s*CERTIFICATE\s*EXAMINATION|HSC\s*EXAMINATION|GENERAL\s*CERTIFICATE\s*OF\s*EDUCATION|ORDINARY\s*LEVEL|\bGCE\b|CAMBRIDGE\s*ASSESSMENT/', $text))
         return 'MARKSHEET';
 
     if (preg_match('/SCHOOL\s*LEAVING\s*CERTIFICATE/', $text))
         return 'SCHOOL TC';
 
-    if (preg_match('/ACCOUNT\s*STATEMENT|NRE|NRO|BANK\s*STATEMENT/', $text))
+    if (preg_match('/ACCOUNT\s*STATEMENT|NRE|NRO|BANK\s*STATEMENT|TRANSACTION\s*HISTORY|POSB|DBS|ESAVINGS|SAVINGS\s*ACCOUNT/', $text))
         return 'BANK STATEMENT';
 
     if (preg_match('/OVERSEAS\s*CITIZEN\s*OF\s*INDIA|OCI\s*CARD|\bOCI\b/', $text))
@@ -58,10 +58,10 @@ function detectDocumentType(string $text): string
         return 'PIO CARD';
 
     // UNIVERSAL PASSPORT DETECTION (ICAO MRZ BASED)
-    if (preg_match('/P<[A-Z]{3}/', $text))
+    if (preg_match('/P<[A-Z]{3}|P[A-Z]{1,2}[A-Z]{3}[A-Z<]{10,}|REPUBLIC OF SINGAPORE.*PASSPORT|PASSPORT.*REPUBLIC|PEOPLE.S REPUBLIC.*PASSPORT/', $text))
         return 'PASSPORT';
 
-    if (preg_match('/RESIDENCE\s*PERMIT|UNITED\s*ARAB\s*EMIRATES.*RESIDENCE|RESIDENT\s*IDENTITY|MINISTRY\s*OF\s*INTERIOR/', $text))
+    if (preg_match('/RESIDENCE\s*PERMIT|UNITED\s*ARAB\s*EMIRATES.*RESIDENCE|RESIDENT\s*IDENTITY|MINISTRY\s*OF\s*INTERIOR|V<[A-Z]{3}|VIND|VSTICKER/', $text))
         return 'VISA';
 
     if (preg_match('/VISA/', $text))
@@ -96,6 +96,16 @@ $document = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$document) die("Document not found");
 
 $reg_seq = $document['reg_seq'];
+
+// Skip OCR for PHOTO documents
+if ($document['document_type'] === 'PHOTO') {
+    $conn->prepare("
+        INSERT INTO ocr_extracted_data (document_id, extracted_text, extracted_fields, confidence_score)
+        VALUES (:id, '', :fields, 0)
+    ")->execute(['id' => $document_id, 'fields' => json_encode(['note' => 'Photo - OCR skipped'])]);
+    $conn->prepare("UPDATE uploaded_documents SET ocr_status = 'OCR_COMPLETED' WHERE document_id = :id")->execute(['id' => $document_id]);
+    die("Photo skipped");
+}
 
 // PREVENT DUPLICATE OCR
 
@@ -132,8 +142,8 @@ if (strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) === 'pdf') {
     $imagePattern = sys_get_temp_dir() . "/ocr_{$document_id}_%02d.png";
 
     $magick = '"C:\\Program Files\\ImageMagick-7.1.2-Q16-HDRI\\magick.exe"';
-    $convertCmd = $magick . ' -density 300 "' . $filePath . '" ' .
-                  '-auto-orient -colorspace Gray -contrast -sharpen 0x1 ' .
+    $convertCmd = $magick . ' -density 200 "' . $filePath . '" ' .
+                  '-auto-orient -colorspace Gray -contrast ' .
                   '"' . $imagePattern . '" 2>&1';
 
     shell_exec($convertCmd);
@@ -199,6 +209,8 @@ if (strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) === 'pdf') {
 
             if (!empty($pageFields)) {
                 $allExtractedData[$detectedType][] = $pageFields;
+            } elseif ($detectedType !== 'UNKNOWN') {
+                $allExtractedData[$detectedType][] = ['document_detected' => true];
             }
         }
 
@@ -207,9 +219,37 @@ if (strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) === 'pdf') {
 }
 else {
 
-    $ocrCommand = "\"$tesseract\" \"$filePath\" stdout --tessdata-dir \"$tessdata\" -l eng --oem 1 --psm 6 2>&1";
-    $rawText = shell_exec($ocrCommand);
-    $allRawText = $rawText;
+    // $ocrCommand = "\"$tesseract\" \"$filePath\" stdout --tessdata-dir \"$tessdata\" -l eng --oem 1 --psm 6 2>&1";
+    // $rawText = shell_exec($ocrCommand);
+    $magick = '"C:\\Program Files\\ImageMagick-7.1.2-Q16-HDRI\\magick.exe"';
+
+    // STEP 1: PREPROCESS IMAGE
+    $cleanImage = sys_get_temp_dir() . "/clean_{$document_id}.png";
+
+    $preprocessCmd = $magick . " \"$filePath\" -auto-orient -colorspace Gray -contrast -sharpen 0x1 -threshold 60% \"$cleanImage\" 2>&1";
+    shell_exec($preprocessCmd);
+
+    // STEP 2: SPLIT IMAGE (LEFT / RIGHT)
+    $left  = sys_get_temp_dir() . "/left_{$document_id}.png";
+    $right = sys_get_temp_dir() . "/right_{$document_id}.png";
+
+    shell_exec("$magick \"$cleanImage\" -crop 50%x100% \"$left\"");
+    shell_exec("$magick \"$cleanImage\" -crop 50%x100%+50% \"$right\"");
+
+    // STEP 3: ROTATE LEFT SIDE
+    $leftRotated = sys_get_temp_dir() . "/left_rotated_{$document_id}.png";
+    shell_exec("$magick \"$left\" -rotate 90 \"$leftRotated\"");
+
+    // STEP 4: OCR LEFT + RIGHT (DIFFERENT MODES)
+    $leftText = shell_exec("\"$tesseract\" \"$leftRotated\" stdout --tessdata-dir \"$tessdata\" -l eng --oem 1 --psm 6 2>&1");
+    $rightText = shell_exec("\"$tesseract\" \"$right\" stdout --tessdata-dir \"$tessdata\" -l eng --oem 1 --psm 4 2>&1");
+
+    // STEP 5: COMBINE TEXT
+    $rawText = $leftText . "\n" . $rightText;
+
+    // DEBUG SAVE
+    file_put_contents(__DIR__ . "/../logs/raw_{$document_id}.txt", $rawText);
+    //$allRawText = $rawText;
 
     $cleanText = strtoupper($rawText);
     $cleanText = str_replace("\r", "", $cleanText);
@@ -272,16 +312,20 @@ if (empty($allExtractedData)) {
 $confidence = !isset($allExtractedData['note']) ? 90 : 60;
 
 /* STORE RESULT */
-$conn->prepare("
-    INSERT INTO ocr_extracted_data
-    (document_id, extracted_text, extracted_fields, confidence_score)
-    VALUES (:id,:text,:fields,:score)
-")->execute([
-    'id'=>$document_id,
-    'text'=>$allRawText,
-    'fields'=>json_encode($allExtractedData),
-    'score'=>$confidence
-]);
+try {
+    $conn->prepare("
+        INSERT INTO ocr_extracted_data
+        (document_id, extracted_text, extracted_fields, confidence_score)
+        VALUES (:id,:text,:fields,:score)
+    ")->execute([
+        'id'=>$document_id,
+        'text'=>$allRawText,
+        'fields'=>json_encode($allExtractedData),
+        'score'=>$confidence
+    ]);
+} catch (Exception $e) {
+    writeLog("INSERT FAILED | Doc ID: $document_id | Error: " . $e->getMessage());
+}
 
 /* UPDATE OCR STATUS */
 $conn->prepare("

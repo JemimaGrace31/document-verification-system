@@ -45,6 +45,8 @@ function runForeignRules(array $allDocuments): array
         foreach ($allDocuments['PASSPORT'] as $pass) {
             $passportCountry = strtoupper(trim($pass['nationality'] ?? ''));
 
+            global $LDC_COUNTRIES, $SIDS_COUNTRIES;
+
             if (!empty($passportCountry)) {
 
                 if (in_array($passportCountry, $LDC_COUNTRIES)) {
@@ -84,7 +86,6 @@ function runForeignRules(array $allDocuments): array
 
     
        // Visa / PIO / OCI Validity
-    
 
     $visaDocs = ['VISA', 'PIO CARD', 'OCI CARD'];
 
@@ -102,33 +103,6 @@ function runForeignRules(array $allDocuments): array
                         'message' => "$docType expired on {$doc['expiry_date']}"
                     ];
                 }
-            }
-        }
-    }
-
-    // Financial Support
-   
-
-    $hasBank = !empty($allDocuments['BANK STATEMENT']);
-    $hasScholarship = !empty($allDocuments['SCHOLARSHIP LETTER']);
-
-    if (!$hasBank && !$hasScholarship) {
-        $flags[] = [
-            'type' => 'CRITICAL',
-            'message' => 'Proof of financial support required (Bank statement 6 months or Scholarship letter)'
-        ];
-    }
-
-    if ($hasBank) {
-        foreach ($allDocuments['BANK STATEMENT'] as $bank) {
-
-            if (!empty($bank['statement_months']) &&
-                $bank['statement_months'] < 6) {
-
-                $flags[] = [
-                    'type' => 'CRITICAL',
-                    'message' => 'Bank statement must cover at least 6 months'
-                ];
             }
         }
     }
